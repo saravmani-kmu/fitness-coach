@@ -19,8 +19,6 @@ jobs:
     env:
       FIREBASE_APP_ID: 1:630042190552:android:f70a3077177683bb262dad
       FIREBASE_GROUPS: saravtest
-      # versionCode must keep increasing; offset keeps it above builds made locally.
-      VERSION_CODE: ${{ github.run_number + 100 }}
 
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +50,8 @@ jobs:
 
       - name: Set version name and release notes
         run: |
+          # versionCode must keep increasing; offset keeps it above builds made locally.
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
