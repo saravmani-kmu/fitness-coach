@@ -82,8 +82,9 @@ android {
         applicationId "com.kyog.helloapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "2.0"
+        // CI sets VERSION_CODE / VERSION_NAME; local builds fall back to these defaults.
+        versionCode((System.getenv("VERSION_CODE") ?: "2").toInteger())
+        versionName((System.getenv("VERSION_NAME") ?: "2.0"))
     }
     signingConfigs {
         debug {

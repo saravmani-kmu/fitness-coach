@@ -1,0 +1,84 @@
+name: Build Android & distribute to Firebase
+
+on:
+  push:
+    tags: ['v*']          # e.g. git tag v2.1.0 && git push --tags
+  workflow_dispatch:      # manual run from the Actions tab
+
+concurrency:
+  group: android-distribute
+  cancel-in-progress: false
+
+jobs:
+  build-and-distribute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: HelloApp
+    env:
+      FIREBASE_APP_ID: 1:630042190552:android:f70a3077177683bb262dad
+      FIREBASE_GROUPS: saravtest
+      # versionCode must keep increasing; offset keeps it above builds made locally.
+      VERSION_CODE: ${{ github.run_number + 100 }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: HelloApp/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        working-directory: .
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Type-check and test
+        run: |
+          npx tsc --noEmit
+          npx jest
+
+      - name: Set version name and release notes
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION_NAME=0.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+          fi
+          {
+            echo "RELEASE_NOTES<<EOF"
+            git log -1 --pretty='%s%n%nCommit: %h'
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: HelloApp/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload to Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ env.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: ${{ env.FIREBASE_GROUPS }}
+          file: HelloApp/android/app/build/outputs/apk/release/app-release.apk
+          releaseNotes: ${{ env.RELEASE_NOTES }}
+
+      - name: Keep APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ env.VERSION_NAME }}
+          path: HelloApp/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
