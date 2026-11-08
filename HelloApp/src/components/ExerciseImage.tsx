@@ -1,0 +1,50 @@
+import React, {useEffect, useState} from 'react';
+import {Image, Text, View} from 'react-native';
+import {colors} from '../theme';
+
+interface Props {
+  images: string[];
+  emoji?: string;
+  size: number;
+  animate?: boolean;
+}
+
+// Alternates the two start/end frames to suggest motion.
+export default function ExerciseImage({images, emoji, size, animate = true}: Props) {
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    if (!animate || images.length < 2) {
+      return;
+    }
+    const t = setInterval(() => setFrame(f => (f + 1) % images.length), 900);
+    return () => clearInterval(t);
+  }, [animate, images]);
+
+  const box = {
+    width: size,
+    height: size,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
+  };
+
+  if (images.length === 0) {
+    return (
+      <View style={box}>
+        <Text style={{fontSize: size * 0.5}}>{emoji ?? '🏋️'}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={box}>
+      <Image
+        source={{uri: images[frame % images.length]}}
+        style={{width: size, height: size}}
+        resizeMode="cover"
+      />
+    </View>
+  );
+}
