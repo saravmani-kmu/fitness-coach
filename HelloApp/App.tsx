@@ -61,7 +61,7 @@ export default function App() {
                 onPress={() => setTab(t)}
                 style={[styles.segBtn, active && styles.segActive]}>
                 <Text style={[styles.segText, active && styles.segTextActive]}>
-                  {t === 'playlists' ? 'Playlist' : 'Exercises'}
+                  {t === 'playlists' ? 'My Playlist' : 'Exercises'}
                 </Text>
               </Pressable>
             );
