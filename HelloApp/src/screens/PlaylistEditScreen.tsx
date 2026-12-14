@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
-import {ScrollView, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import ExerciseImage from '../components/ExerciseImage';
-import {colors, ui} from '../theme';
+import {colors, radius, ui} from '../theme';
 import {Exercise, Playlist, PlaylistItem} from '../types';
 import LibraryScreen from './LibraryScreen';
 
@@ -28,15 +28,20 @@ function Stepper({
   onChange: (v: number) => void;
 }) {
   return (
-    <View style={[ui.row, {marginRight: 14}]}>
-      <Text style={ui.muted}>{label} </Text>
-      <TouchableOpacity style={ui.btnGhost} onPress={() => onChange(Math.max(min, value - step))}>
-        <Text style={{color: colors.text}}>−</Text>
-      </TouchableOpacity>
-      <Text style={[ui.text, {marginHorizontal: 8}]}>{value}s</Text>
-      <TouchableOpacity style={ui.btnGhost} onPress={() => onChange(value + step)}>
-        <Text style={{color: colors.text}}>＋</Text>
-      </TouchableOpacity>
+    <View style={styles.stepper}>
+      <Text style={ui.muted}>{label}</Text>
+      <View style={[ui.pill, {marginLeft: 8}]}>
+        <Pressable
+          onPress={() => onChange(Math.max(min, value - step))}
+          style={styles.stepBtn}
+          hitSlop={6}>
+          <Text style={styles.stepSym}>−</Text>
+        </Pressable>
+        <Text style={styles.stepValue}>{value}s</Text>
+        <Pressable onPress={() => onChange(value + step)} style={styles.stepBtn} hitSlop={6}>
+          <Text style={styles.stepSym}>＋</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -93,38 +98,48 @@ export default function PlaylistEditScreen({playlist, onChange, onBack, onPlay}:
   if (picking) {
     return (
       <View style={ui.screen}>
-        <View style={[ui.row, ui.pad]}>
-          <TouchableOpacity onPress={() => setPicking(false)}>
-            <Text style={{color: colors.primary, fontSize: 16}}>✓ Done ({playlist.items.length} added)</Text>
-          </TouchableOpacity>
+        <View style={[ui.row, ui.pad, styles.pickHeader]}>
+          <Text style={ui.text}>Add exercises</Text>
+          <Pressable onPress={() => setPicking(false)} style={ui.btn}>
+            <Text style={ui.btnText}>Done · {playlist.items.length}</Text>
+          </Pressable>
         </View>
         <LibraryScreen onPick={add} />
       </View>
     );
   }
 
+  const empty = playlist.items.length === 0;
+
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.pad}>
-      <TouchableOpacity onPress={onBack}>
-        <Text style={{color: colors.primary, fontSize: 16}}>← Back</Text>
-      </TouchableOpacity>
+    <ScrollView style={ui.screen} contentContainerStyle={[ui.pad, {paddingBottom: 40}]}>
+      <Pressable onPress={onBack} hitSlop={8}>
+        <Text style={styles.back}>← All playlists</Text>
+      </Pressable>
+
       <TextInput
-        style={[ui.input, {marginVertical: 12, fontWeight: '700'}]}
+        style={styles.nameInput}
         value={playlist.name}
         onChangeText={name => onChange({...playlist, name})}
+        placeholder="Playlist name"
+        placeholderTextColor={colors.muted}
       />
-      <View style={[ui.row, {marginBottom: 14}]}>
-        <TouchableOpacity style={[ui.btn, {flex: 1, marginRight: 8}]} onPress={() => setPicking(true)}>
-          <Text style={ui.btnText}>＋ Add exercises</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[ui.btn, {flex: 1, opacity: playlist.items.length ? 1 : 0.4}]}
-          disabled={!playlist.items.length}
-          onPress={onPlay}>
+
+      <View style={[ui.row, {marginBottom: 12}]}>
+        <Pressable
+          onPress={() => setPicking(true)}
+          style={({pressed}) => [ui.btnGhost, styles.half, pressed && {opacity: 0.8}]}>
+          <Text style={ui.btnGhostText}>＋ Add exercises</Text>
+        </Pressable>
+        <Pressable
+          disabled={empty}
+          onPress={onPlay}
+          style={({pressed}) => [ui.btn, styles.half, empty && {opacity: 0.4}, pressed && {opacity: 0.85}]}>
           <Text style={ui.btnText}>▶ Start</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
-      <View style={[ui.row, {marginBottom: 14}]}>
+
+      <View style={[ui.row, {marginBottom: 20}]}>
         <TextInput
           style={[ui.input, {flex: 1, marginRight: 8}]}
           placeholder="Custom exercise name"
@@ -132,35 +147,68 @@ export default function PlaylistEditScreen({playlist, onChange, onBack, onPlay}:
           value={customName}
           onChangeText={setCustomName}
           onSubmitEditing={addCustom}
+          returnKeyType="done"
         />
-        <TouchableOpacity style={ui.btnGhost} onPress={addCustom}>
-          <Text style={{color: colors.text}}>Add</Text>
-        </TouchableOpacity>
+        <Pressable onPress={addCustom} style={ui.btnGhost}>
+          <Text style={ui.btnGhostText}>Add</Text>
+        </Pressable>
       </View>
+
+      {empty ? (
+        <Text style={[ui.muted, {textAlign: 'center', marginTop: 24}]}>
+          Empty playlist. Add exercises to get started.
+        </Text>
+      ) : (
+        <Text style={ui.sectionTitle}>{playlist.items.length} in order</Text>
+      )}
+
       {playlist.items.map((it, i) => (
         <View key={it.uid} style={ui.card}>
           <View style={ui.row}>
-            <ExerciseImage images={it.images} emoji={it.emoji} size={48} animate={false} />
-            <Text style={[ui.text, {flex: 1, marginLeft: 12}]}>
+            <ExerciseImage images={it.images} emoji={it.emoji} size={52} animate={false} />
+            <Text style={[ui.text, styles.itemName]} numberOfLines={2}>
               {i + 1}. {it.name}
             </Text>
-            <TouchableOpacity onPress={() => move(i, -1)} style={{padding: 6}}>
-              <Text style={{color: colors.text}}>▲</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => move(i, 1)} style={{padding: 6}}>
-              <Text style={{color: colors.text}}>▼</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setItems(playlist.items.filter((_, k) => k !== i))} style={{padding: 6}}>
-              <Text style={{color: colors.danger}}>✕</Text>
-            </TouchableOpacity>
+            <Pressable onPress={() => move(i, -1)} hitSlop={8} style={styles.iconBtn}>
+              <Text style={styles.iconText}>▲</Text>
+            </Pressable>
+            <Pressable onPress={() => move(i, 1)} hitSlop={8} style={styles.iconBtn}>
+              <Text style={styles.iconText}>▼</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setItems(playlist.items.filter((_, k) => k !== i))}
+              hitSlop={8}
+              style={styles.iconBtn}>
+              <Text style={[styles.iconText, {color: colors.danger}]}>✕</Text>
+            </Pressable>
           </View>
-          <View style={[ui.row, {marginTop: 10, flexWrap: 'wrap'}]}>
+          <View style={styles.steppers}>
             <Stepper label="Work" value={it.duration} step={5} min={5} onChange={v => update(i, {duration: v})} />
             <Stepper label="Rest" value={it.rest} step={5} min={0} onChange={v => update(i, {rest: v})} />
           </View>
         </View>
       ))}
-      {playlist.items.length === 0 && <Text style={ui.muted}>Empty playlist. Add some exercises.</Text>}
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  back: {color: colors.primary, fontSize: 15, fontWeight: '700', marginBottom: 12},
+  nameInput: {
+    color: colors.text,
+    fontSize: 26,
+    fontWeight: '800',
+    paddingVertical: 4,
+    marginBottom: 16,
+  },
+  half: {flex: 1, marginRight: 8, borderRadius: radius.md},
+  pickHeader: {justifyContent: 'space-between', paddingBottom: 8},
+  itemName: {flex: 1, marginLeft: 12, marginRight: 4},
+  iconBtn: {paddingHorizontal: 6, paddingVertical: 6},
+  iconText: {color: colors.text, fontSize: 14},
+  steppers: {flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, gap: 12},
+  stepper: {flexDirection: 'row', alignItems: 'center'},
+  stepBtn: {width: 30, height: 30, alignItems: 'center', justifyContent: 'center'},
+  stepSym: {color: colors.text, fontSize: 18, fontWeight: '700'},
+  stepValue: {color: colors.text, fontWeight: '800', minWidth: 42, textAlign: 'center'},
+});

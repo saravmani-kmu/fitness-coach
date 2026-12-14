@@ -1,8 +1,8 @@
 import React, {useEffect, useReducer, useRef} from 'react';
-import {Text, TouchableOpacity, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import ExerciseImage from '../components/ExerciseImage';
 import {initPlayer, playerReducer} from '../hooks/workoutPlayer';
-import {colors, ui} from '../theme';
+import {colors, radius, ui} from '../theme';
 import {Playlist} from '../types';
 import {beep, keepAwake, speak} from '../utils/cues';
 
@@ -50,68 +50,164 @@ export default function PlayerScreen({playlist, onExit}: Props) {
 
   if (st.finished || !step) {
     return (
-      <View style={[ui.screen, {alignItems: 'center', justifyContent: 'center', padding: 24}]}>
-        <Text style={{fontSize: 64}}>🎉</Text>
-        <Text style={[ui.title, {marginVertical: 12}]}>Workout complete!</Text>
-        <Text style={ui.muted}>{total} exercises done</Text>
-        <TouchableOpacity style={[ui.btn, {marginTop: 24, width: 200}]} onPress={onExit}>
-          <Text style={ui.btnText}>Done</Text>
-        </TouchableOpacity>
+      <View style={[ui.screen, styles.center]}>
+        <Text style={styles.doneIcon}>🎉</Text>
+        <Text style={[ui.title, {marginVertical: 10}]}>Workout complete</Text>
+        <Text style={ui.muted}>{total} exercises done. Nice work.</Text>
+        <Pressable onPress={onExit} style={[ui.btn, styles.doneBtn]}>
+          <Text style={ui.btnText}>Back to playlists</Text>
+        </Pressable>
       </View>
     );
   }
 
   const isRest = step.kind === 'rest';
   const accent = isRest ? colors.rest : colors.primary;
-  const pct = ((step.duration - st.remaining) / step.duration) * 100;
+  const pct = Math.min(100, ((step.duration - st.remaining) / step.duration) * 100);
 
   return (
-    <View style={[ui.screen, {padding: 16, alignItems: 'center'}]}>
-      <View style={[ui.row, {width: '100%', justifyContent: 'space-between'}]}>
-        <TouchableOpacity onPress={onExit}>
-          <Text style={{color: colors.danger, fontSize: 16}}>✕ End</Text>
-        </TouchableOpacity>
-        <Text style={ui.muted}>
-          {step.itemIndex + 1} of {total}
+    <View style={[ui.screen, styles.wrap]}>
+      <View style={[ui.row, styles.topBar]}>
+        <Pressable onPress={onExit} hitSlop={10}>
+          <Text style={styles.end}>✕ End</Text>
+        </Pressable>
+        <View style={ui.pill}>
+          <Text style={styles.counter}>
+            {step.itemIndex + 1} / {total}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, {width: `${pct}%`, backgroundColor: accent}]} />
+      </View>
+
+      <View style={styles.middle}>
+        <Text style={[styles.label, {color: accent}]}>{isRest ? 'REST' : 'WORK'}</Text>
+        <Text style={styles.name} numberOfLines={2}>
+          {isRest ? 'Catch your breath' : step.item.name}
         </Text>
+
+        <View style={[styles.timerRing, {borderColor: accent}]}>
+          <Text style={[styles.timer, {color: accent}]}>{fmt(st.remaining)}</Text>
+          {st.paused ? <Text style={styles.paused}>PAUSED</Text> : null}
+        </View>
+
+        {!isRest ? (
+          <View style={styles.imageWrap}>
+            <ExerciseImage
+              images={step.item.images}
+              emoji={step.item.emoji}
+              size={180}
+              animate={!st.paused}
+            />
+          </View>
+        ) : null}
+
+        {!isRest && !!step.item.instruction ? (
+          <Text style={styles.instruction} numberOfLines={3}>
+            {step.item.instruction}
+          </Text>
+        ) : null}
       </View>
 
-      <Text style={[ui.title, {marginTop: 16, textAlign: 'center'}]}>
-        {isRest ? 'Rest' : step.item.name}
-      </Text>
-      <View style={{marginVertical: 14}}>
-        <ExerciseImage
-          images={isRest ? [] : step.item.images}
-          emoji={isRest ? '😮‍💨' : step.item.emoji}
-          size={200}
-          animate={!st.paused}
-        />
-      </View>
+      <Text style={styles.upNext}>Up next · {next ? next.item.name : 'Finish 🏁'}</Text>
 
-      <Text style={{fontSize: 80, fontWeight: '800', color: accent}}>{fmt(st.remaining)}</Text>
-      <View style={{width: '100%', height: 8, backgroundColor: colors.card, borderRadius: 4, marginVertical: 12}}>
-        <View style={{width: `${pct}%`, height: 8, backgroundColor: accent, borderRadius: 4}} />
-      </View>
-      {!isRest && !!step.item.instruction && (
-        <Text style={[ui.muted, {textAlign: 'center'}]} numberOfLines={3}>
-          {step.item.instruction}
-        </Text>
-      )}
-      <Text style={[ui.muted, {marginTop: 8}]}>Up next: {next ? next.item.name : 'Finish 🏁'}</Text>
+      <View style={styles.controls}>
+        <Pressable
+          onPress={() => dispatch({type: 'prev'})}
+          style={({pressed}) => [styles.sideBtn, pressed && {opacity: 0.7}]}>
+          <Text style={styles.sideText}>⏮</Text>
+          <Text style={styles.sideLabel}>Prev</Text>
+        </Pressable>
 
-      <View style={[ui.row, {marginTop: 24, width: '100%'}]}>
-        <TouchableOpacity style={[ui.btnGhost, {paddingVertical: 14}]} onPress={() => dispatch({type: 'prev'})}>
-          <Text style={{color: colors.text, fontSize: 18}}>⏮ Prev</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[ui.btn, {flex: 1, marginHorizontal: 10, backgroundColor: accent}]}
-          onPress={() => dispatch({type: 'toggle'})}>
-          <Text style={[ui.btnText, {fontSize: 20}]}>{st.paused ? '▶ Resume' : '⏸ Pause'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[ui.btnGhost, {paddingVertical: 14}]} onPress={() => dispatch({type: 'next'})}>
-          <Text style={{color: colors.text, fontSize: 18}}>Next ⏭</Text>
-        </TouchableOpacity>
+        <Pressable
+          onPress={() => dispatch({type: 'toggle'})}
+          style={({pressed}) => [
+            styles.playBtn,
+            {backgroundColor: accent},
+            pressed && {opacity: 0.85},
+          ]}>
+          <Text style={styles.playText}>{st.paused ? '▶' : '❚❚'}</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => dispatch({type: 'next'})}
+          style={({pressed}) => [styles.sideBtn, pressed && {opacity: 0.7}]}>
+          <Text style={styles.sideText}>⏭</Text>
+          <Text style={styles.sideLabel}>Next</Text>
+        </Pressable>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: {paddingHorizontal: 20, paddingBottom: 24, paddingTop: 8, justifyContent: 'space-between'},
+  center: {alignItems: 'center', justifyContent: 'center', padding: 24},
+  doneIcon: {fontSize: 72},
+  doneBtn: {marginTop: 28, paddingHorizontal: 32, borderRadius: radius.md},
+  topBar: {justifyContent: 'space-between', paddingVertical: 8},
+  end: {color: colors.danger, fontSize: 16, fontWeight: '700'},
+  counter: {color: colors.text, fontWeight: '700', fontSize: 13},
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceAlt,
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  progressFill: {height: 6, borderRadius: 3},
+  middle: {alignItems: 'center', flex: 1, justifyContent: 'center'},
+  label: {fontSize: 13, fontWeight: '800', letterSpacing: 2},
+  name: {
+    color: colors.text,
+    fontSize: 26,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginTop: 6,
+    marginBottom: 16,
+    letterSpacing: -0.3,
+  },
+  timerRing: {
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: 6,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  timer: {fontSize: 56, fontWeight: '800', fontVariant: ['tabular-nums']},
+  paused: {color: colors.muted, fontWeight: '800', letterSpacing: 2, marginTop: 2, fontSize: 12},
+  imageWrap: {marginTop: 18},
+  instruction: {
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 14,
+    lineHeight: 20,
+    paddingHorizontal: 8,
+  },
+  upNext: {color: colors.muted, textAlign: 'center', fontSize: 13, marginBottom: 14},
+  controls: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  sideBtn: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sideText: {color: colors.text, fontSize: 22},
+  sideLabel: {color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2},
+  playBtn: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playText: {color: colors.primaryText, fontSize: 30, fontWeight: '800'},
+});

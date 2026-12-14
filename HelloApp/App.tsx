@@ -1,23 +1,21 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {StatusBar, Text, TouchableOpacity, View} from 'react-native';
+import {Pressable, StatusBar, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import LibraryScreen from './src/screens/LibraryScreen';
 import PlayerScreen from './src/screens/PlayerScreen';
 import PlaylistEditScreen from './src/screens/PlaylistEditScreen';
 import PlaylistsScreen from './src/screens/PlaylistsScreen';
 import {loadPlaylists, savePlaylists} from './src/storage/playlists';
-import {colors, ui} from './src/theme';
+import {colors, radius, ui} from './src/theme';
 import {Playlist} from './src/types';
 
-type Route =
-  | {name: 'tabs'}
-  | {name: 'edit'; id: string}
-  | {name: 'play'; id: string};
+type Route = {name: 'tabs'} | {name: 'edit'; id: string} | {name: 'play'; id: string};
+type Tab = 'playlists' | 'library';
 
 export default function App() {
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState<'playlists' | 'library'>('playlists');
+  const [tab, setTab] = useState<Tab>('playlists');
   const [route, setRoute] = useState<Route>({name: 'tabs'});
 
   useEffect(() => {
@@ -32,8 +30,7 @@ export default function App() {
     savePlaylists(next);
   }, []);
 
-  const find = (id: string) => playlists.find(p => p.id === id);
-  const current = route.name === 'tabs' ? undefined : find(route.id);
+  const current = route.name === 'tabs' ? undefined : playlists.find(p => p.id === route.id);
 
   let body: React.ReactNode;
   if (route.name === 'edit' && current) {
@@ -50,25 +47,27 @@ export default function App() {
   } else {
     body = (
       <View style={ui.screen}>
-        <View style={[ui.pad, {paddingBottom: 0}]}>
-          <Text style={ui.title}>💪 FitnessCoach</Text>
+        <View style={ui.pad}>
+          <Text style={ui.title}>FitnessCoach</Text>
+          <Text style={ui.subtitle}>Build a routine, then follow it step by step.</Text>
         </View>
-        <View style={[ui.row, {paddingHorizontal: 16, paddingTop: 12}]}>
-          {(['playlists', 'library'] as const).map(t => (
-            <TouchableOpacity
-              key={t}
-              onPress={() => setTab(t)}
-              style={[
-                ui.btnGhost,
-                {marginRight: 8},
-                tab === t && {backgroundColor: colors.primary, borderColor: colors.primary},
-              ]}>
-              <Text style={{color: tab === t ? '#052e16' : colors.text, fontWeight: '600'}}>
-                {t === 'playlists' ? 'My Playlists' : 'Exercise Library'}
-              </Text>
-            </TouchableOpacity>
-          ))}
+
+        <View style={styles.segment}>
+          {(['playlists', 'library'] as const).map(t => {
+            const active = tab === t;
+            return (
+              <Pressable
+                key={t}
+                onPress={() => setTab(t)}
+                style={[styles.segBtn, active && styles.segActive]}>
+                <Text style={[styles.segText, active && styles.segTextActive]}>
+                  {t === 'playlists' ? 'My Playlists' : 'Exercises'}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
+
         {tab === 'playlists' ? (
           loaded ? (
             <PlaylistsScreen
@@ -92,10 +91,27 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={ui.screen}>
+      <SafeAreaView style={ui.screen} edges={['top', 'bottom']}>
         <StatusBar barStyle="light-content" />
         {body}
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 12,
+    padding: 4,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surface,
+  },
+  segBtn: {flex: 1, paddingVertical: 10, borderRadius: radius.sm, alignItems: 'center'},
+  segActive: {backgroundColor: colors.primary},
+  segText: {color: colors.muted, fontWeight: '700', fontSize: 14},
+  segTextActive: {color: colors.primaryText},
+});
