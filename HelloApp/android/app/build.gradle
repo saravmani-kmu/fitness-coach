@@ -83,8 +83,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI sets VERSION_CODE / VERSION_NAME; local builds fall back to these defaults.
-        versionCode((System.getenv("VERSION_CODE") ?: "2").toInteger())
-        versionName((System.getenv("VERSION_NAME") ?: "2.0"))
+        versionCode((System.getenv("VERSION_CODE") ?: "3").toInteger())
+        versionName((System.getenv("VERSION_NAME") ?: "2.1.0"))
     }
     signingConfigs {
         debug {
